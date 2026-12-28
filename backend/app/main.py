@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import sources, subnets, telegram
+from app.api import research, sources, subnets, telegram
 from app.api.deps import require_token
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
@@ -88,6 +88,7 @@ def create_app() -> FastAPI:
 
     app.include_router(subnets.router, prefix="/api", dependencies=[Depends(require_token)])
     app.include_router(telegram.router, prefix="/api", dependencies=[Depends(require_token)])
+    app.include_router(research.router, prefix="/api", dependencies=[Depends(require_token)])
     app.include_router(sources.router, prefix="/api", dependencies=[Depends(require_token)])
     return app
 
