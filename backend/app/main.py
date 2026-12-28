@@ -1,3 +1,4 @@
+import asyncio
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -6,9 +7,10 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from fastapi import Depends, FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import sources, subnets
+from app.api import sources, subnets, telegram
 from app.api.deps import require_token
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
@@ -30,8 +32,34 @@ async def lifespan(_: FastAPI):
     s = get_settings()
     if s.run_migrations_on_startup:
         run_migrations(s.database_url)
+    from app.db.session import get_sessionmaker
+    from app.telegram.participants import seed_participants
+    from app.telegram.store import purge_expired
+
+    def _startup_db() -> None:
+        with get_sessionmaker()() as db:
+            seed_participants(db)
+            purge_expired(db)
+
+    def _purge() -> None:
+        with get_sessionmaker()() as db:
+            purge_expired(db)
+
+    async def _purge_loop() -> None:
+        while True:
+            await asyncio.sleep(s.purge_interval_seconds)
+            try:
+                await run_in_threadpool(_purge)
+            except Exception:
+                log.exception("purge_failed")
+
+    await run_in_threadpool(_startup_db)
     log.info("startup", extra={"github_authenticated": bool(s.github_token)})
-    yield
+    task = asyncio.create_task(_purge_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 def create_app() -> FastAPI:
@@ -59,6 +87,7 @@ def create_app() -> FastAPI:
         return {"status": "ok", "github_authenticated": bool(get_settings().github_token)}
 
     app.include_router(subnets.router, prefix="/api", dependencies=[Depends(require_token)])
+    app.include_router(telegram.router, prefix="/api", dependencies=[Depends(require_token)])
     app.include_router(sources.router, prefix="/api", dependencies=[Depends(require_token)])
     return app
 

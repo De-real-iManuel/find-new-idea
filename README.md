@@ -15,7 +15,19 @@ See `docs/PLAN.md` for the architecture and milestones.
   - Per-host rate limiting, structured logging, uniform error envelope, Alembic migrations.
 - Next: LLM layer (OpenAI-compatible + deterministic mock), extraction, problem discovery chain, relationships, fusion, scoring, reports, UI.
 
-No Telegram scraping or collection exists or will be added.
+## Telegram export import
+- `POST /api/telegram/import` takes a Telegram Desktop HTML export (`messages.html`). The file is parsed in memory and never stored.
+- Messages are stored with author, time, links, mentions, replies and attachment metadata (media is not downloaded).
+  Wallet-address-shaped strings are redacted by default.
+- Each reply thread becomes one `telegram_thread` source in the normal pipeline (dedup, chunking, quality label).
+  Every message keeps its character range in the source, so `GET /api/telegram/provenance` maps a chunk or quote back to message IDs.
+- Participant registry (`/api/telegram/participants`): Manish Kumar Barnwal, BMO Alpha and Knot are seeded.
+  Consent is recorded as `assumed_by_operator`; supply `consent_text` to mark it `documented`. Identity is by display name unless a Telegram user ID is set.
+  Revoking a participant deletes their messages and blocks them in later imports.
+- Retention: all imported messages, and thread text derived from them, are deleted 7 days after import (`FNI_TELEGRAM_RETENTION_DAYS`).
+  Re-importing does not extend the clock. A purge runs at startup and hourly.
+- Scope is `research_analysis` only. There is no training-data export.
+- Live MTProto collection is not implemented yet.
 
 ## Run the backend
 ```bash

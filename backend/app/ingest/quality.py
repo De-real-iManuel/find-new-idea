@@ -93,6 +93,15 @@ def assess_quality(kind: str, text: str, metadata: dict, uri: str | None, now: d
             add(5, "substantial content")
         elif len(text) < 300:
             add(-15, "very little content")
+    elif kind == "telegram_thread":
+        tier = "group_discussion"
+        add(30, "group chat discussion; statements are unverified claims by their authors")
+        if metadata.get("link_count", 0) > 0:
+            add(5, "thread cites links that can be checked independently")
+        if metadata.get("author_count", 0) >= 3:
+            add(5, "several independent voices in the thread")
+        if len(text) < 300:
+            add(-10, "very little content")
     else:
         tier = "user_note"
         add(25, "user-written note; treated as unverified")
@@ -100,5 +109,7 @@ def assess_quality(kind: str, text: str, metadata: dict, uri: str | None, now: d
             add(-10, "very short note")
 
     score = max(0, min(100, score))
+    if kind == "telegram_thread":
+        score = min(score, 59)  # chat claims never rate above 'medium'
     why.append(CAVEAT)
     return QualityAssessment(tier=tier, score=score, label=label_for(score), rationale=why)

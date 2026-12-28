@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     respect_robots_txt: bool = True
     allow_private_hosts: bool = False  # SSRF guard override; tests/local dev only
 
+    # Telegram export import
+    telegram_retention_days: int = 7
+    telegram_redact_wallet_addresses: bool = True
+    max_export_bytes: int = 50_000_000
+    purge_interval_seconds: int = 3600
+
     # Rate limiting for external hosts (requests per second, burst)
     rate_limit_default_rps: float = 1.0
     rate_limit_github_rps: float = 0.5

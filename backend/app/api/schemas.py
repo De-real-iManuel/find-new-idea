@@ -36,7 +36,7 @@ class SubnetOut(BaseModel):
 
 
 ConfidenceLabel = Literal["high", "medium", "low"]
-SourceKind = Literal["web", "github", "paper", "upload_pdf", "upload_text", "note"]
+SourceKind = Literal["web", "github", "paper", "upload_pdf", "upload_text", "note", "telegram_thread"]
 
 
 class SourceOut(BaseModel):
