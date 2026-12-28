@@ -132,3 +132,75 @@ class TgMessage(Base):
     src_end: Mapped[int | None] = mapped_column(Integer)
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Project(Base):
+    __tablename__ = "project"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subnet_id: Mapped[int | None] = mapped_column(ForeignKey("subnet.id", ondelete="SET NULL"), index=True)
+    name: Mapped[str] = mapped_column(String(300))
+    canonical_key: Mapped[str] = mapped_column(String(300), unique=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    urls: Mapped[list] = mapped_column(JSON, default=list)
+    founders: Mapped[list] = mapped_column(JSON, default=list)
+    approaches: Mapped[list] = mapped_column(JSON, default=list)
+    tracks: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    claims: Mapped[list["Claim"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+
+
+class Claim(Base):
+    """A statement about a project. `epistemic` says how far it can be trusted:
+    verified (read from a structured API field), claim (a source asserts it; quote checked),
+    inference (model-generated, no verified quote), hypothesis (needs validation)."""
+
+    __tablename__ = "claim"
+    __table_args__ = (UniqueConstraint("project_id", "kind", "text_hash", name="uq_claim_dedup"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    text_hash: Mapped[str] = mapped_column(String(64))
+    epistemic: Mapped[str] = mapped_column(String(16), index=True)
+    extractor: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="claims")
+    evidence: Mapped[list["ClaimEvidence"]] = relationship(back_populates="claim", cascade="all, delete-orphan")
+
+
+class ClaimEvidence(Base):
+    """Links a claim to its supporting source. source_id becomes NULL when the source is deleted
+    (for example chat text expiring), which marks the evidence as expired. Chat quotes are never stored."""
+
+    __tablename__ = "claim_evidence"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claim.id", ondelete="CASCADE"), index=True)
+    source_id: Mapped[int | None] = mapped_column(ForeignKey("source.id", ondelete="SET NULL"), index=True)
+    chunk_id: Mapped[int | None] = mapped_column(ForeignKey("chunk.id", ondelete="SET NULL"))
+    evidence_type: Mapped[str] = mapped_column(String(16), default="quote")  # quote | api_field
+    start: Mapped[int | None] = mapped_column(Integer)
+    end: Mapped[int | None] = mapped_column(Integer)
+    quote: Mapped[str | None] = mapped_column(Text)
+    message_ids: Mapped[list] = mapped_column(JSON, default=list)
+
+    claim: Mapped[Claim] = relationship(back_populates="evidence")
+
+
+class ExtractionRun(Base):
+    __tablename__ = "extraction_run"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("source.id", ondelete="CASCADE"), index=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    provider: Mapped[str] = mapped_column(String(50))
+    model: Mapped[str] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(16))  # ok | failed
+    stats: Mapped[dict] = mapped_column(JSON, default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

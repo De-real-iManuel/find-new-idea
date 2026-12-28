@@ -30,7 +30,9 @@ def _reset(monkeypatch):
     from app.db import session
     from app.ingest.fetcher import get_fetcher
 
-    for fn in (get_settings, session.get_engine, session.get_sessionmaker, get_fetcher):
+    from app.llm.factory import get_llm
+
+    for fn in (get_settings, session.get_engine, session.get_sessionmaker, get_fetcher, get_llm):
         fn.cache_clear()
 
 

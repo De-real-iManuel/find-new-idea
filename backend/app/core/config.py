@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,16 @@ class Settings(BaseSettings):
     user_agent: str = "FNI-Research/0.1 (personal research tool)"
     respect_robots_txt: bool = True
     allow_private_hosts: bool = False  # SSRF guard override; tests/local dev only
+
+    # LLM. "mock" is a deterministic rule-based extractor that needs no key. "openai" targets any
+    # OpenAI-compatible /chat/completions endpoint (OpenAI, OpenRouter, local servers).
+    llm_provider: str = "mock"
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = "gpt-4o-mini"
+    llm_api_key: str | None = Field(default=None, validation_alias=AliasChoices("FNI_LLM_API_KEY", "OPENAI_API_KEY"))
+    llm_timeout_seconds: float = 60.0
+    llm_max_retries: int = 2
+    llm_max_input_chars: int = 12000
 
     # Telegram export import
     telegram_retention_days: int = 7
